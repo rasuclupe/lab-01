@@ -1,0 +1,47 @@
+name: 'Setup and Test'
+description: 'Setup Node + cache + install. Opcionalmente corre tests.'
+ 
+inputs:
+  node-version:
+    description: 'Versión de Node a usar'
+    required: false
+    default: '20'
+  run-tests:
+    description: 'Si es "true", ejecuta npm test'
+    required: false
+    default: 'false'
+ 
+outputs:
+  test-result:
+    description: 'Resultado de los tests (ok / skipped)'
+    value: ${{ steps.test.outputs.result }}
+ 
+runs:
+  using: 'composite'
+  steps:
+    - name: Setup Node
+      uses: actions/setup-node@v4
+      with:
+        node-version: ${{ inputs.node-version }}
+ 
+    - name: Cache node_modules
+      uses: actions/cache@v4
+      with:
+        path: ~/.npm
+        key: npm-${{ hashFiles('**/package-lock.json') }}
+        restore-keys: npm-
+ 
+    - name: Install dependencies
+      shell: bash
+      run: npm ci
+ 
+    - name: Run tests
+      id: test
+      shell: bash
+      run: |
+        if [ "${{ inputs.run-tests }}" = "true" ]; then
+          npm test
+          echo "result=ok" >> "$GITHUB_OUTPUT"
+        else
+          echo "result=skipped" >> "$GITHUB_OUTPUT"
+        fi

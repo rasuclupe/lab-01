@@ -1,0 +1,66 @@
+name: CI Reutilizable
+ 
+on:
+  workflow_call:
+    inputs:
+      node-version:
+        description: 'Versión de Node para build y lint'
+        type: string
+        required: false
+        default: '20'
+    outputs:
+      build-status:
+        description: 'Estado del build'
+        value: ${{ jobs.build.outputs.status }}
+ 
+jobs:
+ 
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-and-test
+        with:
+          node-version: ${{ inputs.node-version }}
+      - run: npm run lint
+ 
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node: [ '18', '20' ]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-and-test
+        with:
+          node-version: ${{ matrix.node }}
+          run-tests: 'true'
+ 
+  build:
+    runs-on: ubuntu-latest
+    needs: [ lint, test ]
+    outputs:
+      status: ${{ steps.result.outputs.status }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-and-test
+        with:
+          node-version: ${{ inputs.node-version }}
+      - run: npm run build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist/
+      - id: result
+        run: echo "status=ok" >> "$GITHUB_OUTPUT"
+ 
+  security-scan:
+    runs-on: ubuntu-latest
+    needs: [ build ]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-and-test
+        with:
+          node-version: ${{ inputs.node-version }}
+      - run: npm audit --audit-level=high || true
+      - run: echo "Security scan completado con Workflow reutilizable y composite actions" >> "$GITHUB_STEP_SUMMARY"
